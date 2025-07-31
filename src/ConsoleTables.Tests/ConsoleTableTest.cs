@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace ConsoleTables.Tests
@@ -278,6 +279,43 @@ namespace ConsoleTables.Tests
                          this line should be longer 哈哈哈哈  yes it is  oh    
 
                          """, table);
+        }
+
+        [Fact]
+        public void MaxWidthZeroShouldDisableTruncation()
+        {
+            var table = new ConsoleTable("Column1", "Column2");
+            table.MaxWidth = 0; // Should disable truncation completely
+            table.AddRow("This is a very long text that should not be truncated when MaxWidth is 0", "Short");
+
+            var result = table.ToString();
+
+            // Should contain the full text without truncation
+            Assert.Contains("This is a very long text that should not be truncated when MaxWidth is 0", result);
+            Assert.Contains("Short", result);
+
+            // Should only have one data row (no extra rows from word wrapping)
+            var lines = result.Split('\n');
+            var dataLines = lines.Where(line => line.Contains("This is a very long") || line.Contains("Short")).ToArray();
+            Assert.Single(dataLines);
+        }
+
+        [Fact]
+        public void MaxWidthPositiveValueShouldTruncate()
+        {
+            var table = new ConsoleTable("Column1", "Column2");
+            table.MaxWidth = 10; // Should truncate at 10 characters
+            table.AddRow("This is a very long text that should be truncated", "Short");
+
+            var result = table.ToString();
+
+            // Should not contain the full original text in a single line
+            Assert.DoesNotContain("This is a very long text that should be truncated", result);
+
+            // Should have multiple rows due to word wrapping
+            var lines = result.Split('\n');
+            var dataLines = lines.Where(line => line.Contains("|") && !line.All(c => c == ' ' || c == '-' || c == '|')).ToArray();
+            Assert.True(dataLines.Length > 2); // Header + at least 2 data rows due to wrapping
         }
 
         class User

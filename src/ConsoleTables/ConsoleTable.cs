@@ -217,31 +217,34 @@ namespace ConsoleTables
             {
                 var row = Rows[i];
 
-                if (row.Any(o => o != null && o.ToString().Length > MaxWidth)) //checks if any column exceeds the MaxWidth
+                // Skip truncation entirely if MaxWidth is 0 or negative
+                if (MaxWidth <= 0 || !row.Any(o => o != null && o.ToString().Length > MaxWidth)) //checks if any column exceeds the MaxWidth
                 {
-                    var newRow = new object[row.Length];
-                    for (var j = 0; j < row.Length; j++) //loop through cells
-                    {
-                        var cellStr = row[j]?.ToString() ?? "";
-                        if (cellStr.Length > MaxWidth) //if cell exceeds MaxWidth
-                        {
-                            var cutCell = cellStr[..MaxWidth]; //cut the cell
-                            var leftOver = cellStr[MaxWidth..]; //into two parts
-                            if (cutCell[^1] != ' ' && cutCell[0] != ' ') //if the cut is in the middle of a word
-                            {
-                                var lastSpace = cutCell.LastIndexOf(WordBreakDelimiter); //find the last WordBreak Delimiter of the first cell
-                                if (lastSpace > 0) //if there is a space
-                                {
-                                    cutCell = cellStr[..lastSpace]; //cut the cell at the last space
-                                    leftOver = cellStr[lastSpace..]; //the leftover is the rest of the cell
-                                }//if there is no space, the cell will be cut at MaxWidth
-                            }
-                            newRow[j] = leftOver.Trim();
-                            Rows[i][j] = cutCell.Trim();
-                        }
-                    }
-                    Rows.Insert(i + 1, newRow);
+                    continue;
                 }
+
+                var newRow = new object[row.Length];
+                for (var j = 0; j < row.Length; j++) //loop through cells
+                {
+                    var cellStr = row[j]?.ToString() ?? "";
+                    if (cellStr.Length > MaxWidth) //if cell exceeds MaxWidth
+                    {
+                        var cutCell = cellStr[..MaxWidth]; //cut the cell
+                        var leftOver = cellStr[MaxWidth..]; //into two parts
+                        if (cutCell.Length > 0 && cutCell[^1] != ' ' && cutCell[0] != ' ') //if the cut is in the middle of a word
+                        {
+                            var lastSpace = cutCell.LastIndexOf(WordBreakDelimiter); //find the last WordBreak Delimiter of the first cell
+                            if (lastSpace > 0) //if there is a space
+                            {
+                                cutCell = cellStr[..lastSpace]; //cut the cell at the last space
+                                leftOver = cellStr[lastSpace..]; //the leftover is the rest of the cell
+                            }//if there is no space, the cell will be cut at MaxWidth
+                        }
+                        newRow[j] = leftOver.Trim();
+                        Rows[i][j] = cutCell.Trim();
+                    }
+                }
+                Rows.Insert(i + 1, newRow);
             }
 
             allLines.AddRange(Rows);
