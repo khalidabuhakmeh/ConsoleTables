@@ -156,6 +156,37 @@ namespace ConsoleTables
             return table;
         }
 
+        public string ToCsv()
+        {
+            var builder = new StringBuilder();
+            builder.AppendLine(string.Join(",", Columns.Select(c => EscapeCsv(c?.ToString()))));
+            foreach (var row in Rows)
+            {
+                builder.AppendLine(string.Join(",", row.Select(r => EscapeCsv(r?.ToString()))));
+            }
+            return builder.ToString();
+        }
+
+        public void WriteToCsv(string filePath)
+        {
+            File.WriteAllText(filePath, ToCsv());
+        }
+
+        public void CreateCsv(string filePath)
+        {
+            WriteToCsv(filePath);
+        }
+
+        private static string EscapeCsv(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            if (value.Contains(",") || value.Contains("\"") || value.Contains("\n") || value.Contains("\r"))
+            {
+                return $"\"{value.Replace("\"", "\"\"")}\"";
+            }
+            return value;
+        }
+
         public override string ToString()
         {
             var builder = new StringBuilder();
