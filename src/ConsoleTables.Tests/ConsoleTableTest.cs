@@ -157,6 +157,47 @@ namespace ConsoleTables.Tests
         }
 
         [Fact]
+        public void WrappedLinesShouldNotCountAsRows()
+        {
+            var output = new StringWriter();
+            var table = new ConsoleTable("column") { MaxWidth = 2 };
+            table.Configure(o => o.OutputTo = output);
+            table.AddRow("abcdefghi");
+
+            table.Write();
+
+            Assert.Contains("| ab     |", output.ToString());
+            Assert.Contains("| i      |", output.ToString());
+            Assert.EndsWith(" Count: 1" + Environment.NewLine, output.ToString());
+        }
+
+        [Theory]
+        [InlineData(Format.Default)]
+        [InlineData(Format.MarkDown)]
+        [InlineData(Format.Alternative)]
+        [InlineData(Format.Minimal)]
+        public void WrappingShouldLeaveTheOriginalRowIntact(Format format)
+        {
+            var values = new object[] { "abcdef", "x" };
+            var table = new ConsoleTable("A", "B") { MaxWidth = 2 };
+            var output = new StringWriter();
+            table.Configure(o => o.OutputTo = output);
+            table.AddRow(values);
+
+            table.Write(format);
+
+            Assert.Contains("ef", output.ToString());
+            Assert.DoesNotContain("abcdef", output.ToString());
+            Assert.Same(values, Assert.Single(table.Rows));
+            Assert.Equal("abcdef", values[0]);
+
+            output.GetStringBuilder().Clear();
+            table.MaxWidth = 10;
+            table.Write(format);
+            Assert.Contains("abcdef", output.ToString());
+        }
+
+        [Fact]
         public void OutputShouldDefaultToConsoleOut()
         {
             var users = new List<User>
