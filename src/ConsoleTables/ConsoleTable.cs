@@ -161,7 +161,8 @@ namespace ConsoleTables
             var builder = new StringBuilder();
 
             // find the longest column by searching each row
-            var columnLengths = ColumnLengths();
+            var rows = GetDisplayRows();
+            var columnLengths = ColumnLengths(rows);
 
             // set right alinment if is a number
             var columnAlignment = Enumerable.Range(0, Columns.Count)
@@ -173,17 +174,17 @@ namespace ConsoleTables
                 .Select(i => " | {" + i + "," + columnAlignment[i] + columnLengths[i] + "}")
                 .Aggregate((s, a) => s + a) + " |";
 
-            SetFormats(ColumnLengths(), columnAlignment);
+            SetFormats(rows, columnLengths, columnAlignment);
 
             // find the longest formatted line
-            var maxRowLength = Math.Max(0, Rows.Any() ? Rows.Max(row => string.Format(format, row).Length) : 0);
+            var maxRowLength = Math.Max(0, rows.Any() ? rows.Max(row => string.Format(format, row).Length) : 0);
             var columnHeaders = string.Format(Formats[0], Columns.ToArray());
 
             // longest line is greater of formatted columnHeader and longest row
             var longestLine = Math.Max(maxRowLength, columnHeaders.Length);
 
             // add each row
-            var results = Rows.Select((row, i) => string.Format(Formats[i + 1], row)).ToList();
+            var results = rows.Select((row, i) => string.Format(Formats[i + 1], row)).ToList();
 
             // create the divider
             var divider = " " + string.Join("", Enumerable.Repeat("-", longestLine - 1)) + " ";
@@ -209,16 +210,17 @@ namespace ConsoleTables
         }
 
 
-        private void SetFormats(List<int> columnLengths, List<string> columnAlignment, string delimiterStr = "|")
+        private List<object[]> GetDisplayRows()
         {
-            var allLines = new List<object[]> { Columns.ToArray() };
-
-            for (var i = 0; i < Rows.Count; i++)
+            var rows = new List<object[]>(Rows.Count);
+            foreach (var source in Rows)
             {
-                var row = Rows[i];
-
-                if (row.Any(o => o != null && o.ToString().Length > MaxWidth)) //checks if any column exceeds the MaxWidth
+                var row = source;
+                while (row.Any(o => o != null && o.ToString().Length > MaxWidth))
                 {
+                    if (ReferenceEquals(row, source))
+                        row = source.ToArray();
+
                     var newRow = new object[row.Length];
                     for (var j = 0; j < row.Length; j++) //loop through cells
                     {
@@ -237,14 +239,21 @@ namespace ConsoleTables
                                 }//if there is no space, the cell will be cut at MaxWidth
                             }
                             newRow[j] = leftOver.Trim();
-                            Rows[i][j] = cutCell.Trim();
+                            row[j] = cutCell.Trim();
                         }
                     }
-                    Rows.Insert(i + 1, newRow);
+                    rows.Add(row);
+                    row = newRow;
                 }
+                rows.Add(row);
             }
+            return rows;
+        }
 
-            allLines.AddRange(Rows);
+        private void SetFormats(List<object[]> rows, List<int> columnLengths, List<string> columnAlignment, string delimiterStr = "|")
+        {
+            var allLines = new List<object[]> { Columns.ToArray() };
+            allLines.AddRange(rows);
 
             Formats = allLines.Select(d =>
             {
@@ -277,17 +286,13 @@ namespace ConsoleTables
         {
             var builder = new StringBuilder();
 
-            // find the longest column by searching each row
-            var columnLengths = ColumnLengths();
-
-            // create the string format with padding
-            _ = Format(columnLengths, delimiter);
+            var rows = FormatRows(delimiter);
 
             // find the longest formatted line
             var columnHeaders = string.Format(Formats[0].TrimStart(), Columns.ToArray());
 
             // add each row
-            var results = Rows.Select((row, i) => string.Format(Formats[i + 1].TrimStart(), row)).ToList();
+            var results = rows.Select((row, i) => string.Format(Formats[i + 1].TrimStart(), row)).ToList();
 
             // create the divider
             var divider = Regex.Replace(columnHeaders, "[^|]", "-");
@@ -307,12 +312,13 @@ namespace ConsoleTables
         public string ToStringAlternative()
         {
             var builder = new StringBuilder();
+            var rows = FormatRows();
 
             // find the longest formatted line
             var columnHeaders = string.Format(Formats[0].TrimStart(), Columns.ToArray());
 
             // add each row
-            var results = Rows.Select((row, i) => string.Format(Formats[i + 1].TrimStart(), row)).ToList();
+            var results = rows.Select((row, i) => string.Format(Formats[i + 1].TrimStart(), row)).ToList();
 
             // create the divider
             var divider = Regex.Replace(columnHeaders, "[^| ]", "-");
@@ -332,20 +338,18 @@ namespace ConsoleTables
         }
 
 
-        private string Format(List<int> columnLengths, char delimiter = '|')
+        private List<object[]> FormatRows(char delimiter = '|')
         {
+            var rows = GetDisplayRows();
+            var columnLengths = ColumnLengths(rows);
             // set right alignment if is a number
             var columnAlignment = Enumerable.Range(0, Columns.Count)
                 .Select(GetNumberAlignment)
                 .ToList();
 
             var delimiterStr = delimiter == char.MinValue ? string.Empty : delimiter.ToString();
-            SetFormats(columnLengths, columnAlignment, delimiterStr);
-
-            var format = (Enumerable.Range(0, Columns.Count)
-                .Select(i => " " + delimiterStr + " {" + i + "," + columnAlignment[i] + columnLengths[i] + "}")
-                .Aggregate((s, a) => s + a) + " " + delimiterStr).Trim();
-            return format;
+            SetFormats(rows, columnLengths, columnAlignment, delimiterStr);
+            return rows;
         }
 
         private string GetNumberAlignment(int i)
@@ -357,10 +361,10 @@ namespace ConsoleTables
                 : "-";
         }
 
-        private List<int> ColumnLengths()
+        private List<int> ColumnLengths(List<object[]> rows)
         {
             var columnLengths = Columns
-                .Select((t, i) => Rows.Select(x => x[i])
+                .Select((t, i) => rows.Select(x => x[i])
                     .Union(new[] { Columns[i] })
                     .Where(x => x != null)
                     .Select(x => x.ToString().ToCharArray().Sum(c => UnicodeCalculator.GetWidth(c))).Max())
@@ -370,8 +374,6 @@ namespace ConsoleTables
 
         public void Write(Format format = ConsoleTables.Format.Default)
         {
-            SetFormats(ColumnLengths(), Enumerable.Range(0, Columns.Count).Select(GetNumberAlignment).ToList());
-
             switch (format)
             {
                 case ConsoleTables.Format.Default:
